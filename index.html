@@ -6,16 +6,16 @@
   <meta name="theme-color" content="#f7f5ff">
   <meta name="description" content="为纠结吃什么的时刻，轻松抽选一份心仪的餐食。">
   <title>食刻转转 · 今天吃什么？</title>
-  <link rel="stylesheet" href="style.css?v=20261127-2">
-  <script src="app.js?v=20261127-2" defer></script>
-  <script src="diary.js?v=20261127-2" defer></script>
+  <link rel="stylesheet" href="style.css?v=20261127-3">
+  <script src="app.js?v=20261127-3" defer></script>
+  <script src="diary.js?v=20261127-3" defer></script>
 </head>
 <body>
   <div class="page-glow" aria-hidden="true"></div>
   <main class="shell">
     <header class="topbar">
       <a class="brand" href="#top" aria-label="食刻转转首页"><span class="brand-icon">✳</span><span>食刻转转 <small>MEAL MOMENT</small></span></a>
-      <span class="top-note"><span class="spark">✦</span> 让选择变简单</span>
+      <button id="profile-open" class="profile-button" type="button" aria-label="切换使用者"><span aria-hidden="true">◉</span><span id="profile-label">我的记录</span><span class="profile-switch-text">切换</span></button>
     </header>
     <section class="intro" id="top">
       <div><div class="eyebrow"><span>✦</span> 每一餐，都有小惊喜</div><h1>今天，<span>吃点什么？</span></h1><p>纠结吃什么的时候，不如交给一点好运气。</p></div>
@@ -57,6 +57,7 @@
     </section>
     <footer>把纠结留给转盘，把好心情留给这一餐。 <span>✦ 食刻转转</span></footer>
   </main>
+  <dialog id="profile-dialog" aria-labelledby="profile-title"><div class="dialog-wrap profile-wrap"><div class="dialog-heading"><div><div class="small-kicker">LOCAL PROFILES</div><h2 id="profile-title">本机使用者</h2><p>共用同一浏览器时，可以各自建立记录。</p></div><button id="profile-close" class="icon-button" type="button" aria-label="关闭">×</button></div><p class="profile-privacy-note">这些记录只保存在当前浏览器，不会自动同步。这里没有密码保护；使用此浏览器的人可以切换并查看其他使用者的记录。</p><div id="profile-list" class="profile-list"></div><form id="profile-form" class="profile-form" novalidate><label class="form-label" for="profile-name">添加使用者</label><div class="add-row"><input id="profile-name" type="text" maxlength="20" placeholder="例如：小明"><button class="small-button add-button" type="submit">添加并切换</button></div><p id="profile-status" class="dialog-help" role="status"></p></form></div></dialog>
   <dialog id="record-dialog" aria-labelledby="record-title"><form id="record-form" class="record-form" novalidate><div class="dialog-heading"><div><div class="small-kicker">A LITTLE FOOD NOTE</div><h2 id="record-title">记录吃过的一餐</h2><p>只有你点击保存，才会写入日历。</p></div><button id="close-record" class="icon-button" type="button" aria-label="关闭">×</button></div><label class="form-label" for="record-name">吃了什么</label><input id="record-name" maxlength="30" type="text" required placeholder="输入菜品名称"><label class="form-label" for="record-date">哪一天吃的</label><input id="record-date" type="date" required><label class="form-label" for="record-kcal">热量 <span>千卡 / kcal，可不填</span></label><input id="record-kcal" type="number" min="0" max="10000" step="1" inputmode="numeric" placeholder="不确定可留空"><p id="calorie-reference" class="reference-note" aria-live="polite"></p><p id="record-error" class="record-error" role="alert"></p><button class="spin-button record-submit" type="submit">保存到日历</button></form></dialog>
   <dialog id="manage-dialog" aria-labelledby="manage-title">
     <div class="dialog-wrap">

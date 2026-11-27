@@ -27,7 +27,23 @@ const MENU = [
   {id:'extras', label:'加餐单品', icon:'🍠', vibe:'轻松加餐', meals:['水煮鸡蛋','水煮玉米','蒸红薯','原味酸奶','苹果','香蕉','无糖豆浆','牛奶','杂粮饭团']}
 ];
 const CUSTOM = {id:'custom',label:'我的菜单',icon:'💜',vibe:'你的心选'};
-const KEY = 'shikezhuanzhuan-v1';
+// 默认使用原有存储键；同一浏览器的新使用者各自使用独立键。
+const LEGACY_KEY='shikezhuanzhuan-v1';
+const PROFILE_REGISTRY_KEY='shikezhuanzhuan-local-profiles-v1';
+function readProfiles(){
+  let value=null;
+  try{value=JSON.parse(localStorage.getItem(PROFILE_REGISTRY_KEY)||'null');}catch(_){}
+  const users=[{id:'default',name:'我的记录'}],ids=new Set(['default']);
+  if(value&&Array.isArray(value.users))for(const p of value.users.slice(0,30)){
+    if(!p||typeof p.id!=='string'||!/^p-[a-z0-9-]{3,60}$/.test(p.id)||typeof p.name!=='string'||!p.name.trim()||p.name.trim().length>20||ids.has(p.id))continue;
+    users.push({id:p.id,name:p.name.trim()});ids.add(p.id);
+  }
+  return {version:1,users,active:value&&ids.has(value.active)?value.active:'default'};
+}
+function profileDataKey(id){return id==='default'?LEGACY_KEY:`${LEGACY_KEY}:profile:${id}`;}
+let profileRegistry=readProfiles();
+const CURRENT_PROFILE_ID=profileRegistry.active;
+const KEY=profileDataKey(CURRENT_PROFILE_ID);
 const PREVIOUS_CATEGORIES = ['rice','noodle','chinese','hotpot','buns','western','asia','light','breakfast','snack'];
 // 仅对名称匹配的菜品提供明确份量的公开参考，不按类别推测其他菜品。
 const REFERENCES = {
@@ -72,7 +88,12 @@ const state = {
 };
 // 旧版选择了全部分类时，升级后自动包含新增分类；原本主动筛选时不改变偏好。
 if(!stored.menuVersion && PREVIOUS_CATEGORIES.every(id=>state.selected.has(id))) MENU.forEach(c=>state.selected.add(c.id));
-function save(){try{localStorage.setItem(KEY,JSON.stringify({menuVersion:2,selected:[...state.selected],excluded:[...state.excluded],custom:state.custom,edits:state.edits,removed:[...state.removed],history:state.history,avoidRepeat:state.avoidRepeat,eaten:state.eaten}));const w=byId('save-warning');if(w)w.textContent='';return true;}catch(_){const w=byId('save-warning');if(w)w.textContent='当前浏览器无法保存记录，刷新后数据可能丢失。';return false;}}
+function save(){
+  if(CURRENT_PROFILE_ID!=='default'&&!readProfiles().users.some(p=>p.id===CURRENT_PROFILE_ID)){
+    const w=byId('save-warning');if(w)w.textContent='当前使用者已被移除或无法访问，请刷新页面；此页面的新修改未保存。';return false;
+  }
+  try{localStorage.setItem(KEY,JSON.stringify({menuVersion:2,selected:[...state.selected],excluded:[...state.excluded],custom:state.custom,edits:state.edits,removed:[...state.removed],history:state.history,avoidRepeat:state.avoidRepeat,eaten:state.eaten}));const w=byId('save-warning');if(w)w.textContent='';return true;}catch(_){const w=byId('save-warning');if(w)w.textContent='当前浏览器无法保存记录，刷新后数据可能丢失。';return false;}
+}
 function categoryMeta(id){return MENU.find(c=>c.id===id)||(id==='custom'?CUSTOM:null);}
 function categories(){
   const hasCustom=state.custom.some(x=>!categoryMeta(x.category)||x.category==='custom') ||
@@ -221,4 +242,54 @@ byId('food-edit-form').addEventListener('submit',saveFoodEdit);
 byId('food-edit-close').addEventListener('click',closeFoodEditor);
 byId('food-delete').addEventListener('click',deleteFood);
 byId('restore-default-menu').addEventListener('click',restoreDefaultMenu);
+function profileName(id){return profileRegistry.users.find(p=>p.id===id)?.name||'我的记录';}
+function updateProfileLabel(){byId('profile-label').textContent=profileName(CURRENT_PROFILE_ID);}
+function showProfileDialog(){
+  profileRegistry=readProfiles();byId('profile-status').textContent='';byId('profile-name').value='';
+  renderProfiles();const d=byId('profile-dialog');if(typeof d.showModal==='function')d.showModal();else d.setAttribute('open','');
+}
+function closeProfileDialog(){const d=byId('profile-dialog');if(typeof d.close==='function'&&d.open)d.close();else d.removeAttribute('open');}
+function persistProfiles(registry){
+  try{localStorage.setItem(PROFILE_REGISTRY_KEY,JSON.stringify(registry));profileRegistry=registry;return true;}
+  catch(_){byId('profile-status').textContent='浏览器当前无法保存使用者信息，请检查是否限制了本地存储。';return false;}
+}
+function reloadProfile(id){
+  const registry=readProfiles();if(!registry.users.some(p=>p.id===id)){byId('profile-status').textContent='未找到该使用者，请重新打开列表。';return;}
+  registry.active=id;if(persistProfiles(registry))window.location.reload();
+}
+function deleteProfile(id){
+  const registry=readProfiles(),profile=registry.users.find(p=>p.id===id);
+  if(!profile||id==='default'||id===CURRENT_PROFILE_ID)return;
+  if(!window.confirm(`删除“${profile.name}”及其在本浏览器里的菜单、历史和饮食记录？此操作无法撤销。`))return;
+  registry.users=registry.users.filter(p=>p.id!==id);
+  if(registry.active===id)registry.active=CURRENT_PROFILE_ID;
+  if(!persistProfiles(registry))return;
+  try{localStorage.removeItem(profileDataKey(id));byId('profile-status').textContent=`已删除“${profile.name}”。`;}
+  catch(_){byId('profile-status').textContent='使用者已移除，但浏览器未能清理对应的本地数据。';}
+  renderProfiles();
+}
+function renderProfiles(){
+  const container=byId('profile-list');container.replaceChildren();
+  profileRegistry.users.forEach(profile=>{
+    const row=document.createElement('div');row.className='profile-row'+(profile.id===CURRENT_PROFILE_ID?' is-current':'');
+    const select=makeButton(profile.id===CURRENT_PROFILE_ID?`● ${profile.name}`:`○ ${profile.name}`,'profile-select',()=>{if(profile.id!==CURRENT_PROFILE_ID)reloadProfile(profile.id);});
+    select.setAttribute('aria-label',profile.id===CURRENT_PROFILE_ID?`${profile.name}，当前使用者`:`切换到${profile.name}`);row.append(select);
+    if(profile.id===CURRENT_PROFILE_ID){const label=document.createElement('small');label.textContent='当前';row.append(label);}
+    else if(profile.id!=='default'){const del=makeButton('删除','profile-delete',()=>deleteProfile(profile.id));del.setAttribute('aria-label',`删除${profile.name}的本地数据`);row.append(del);}
+    container.append(row);
+  });
+}
+function createProfile(event){
+  event.preventDefault();const name=byId('profile-name').value.trim().replace(/\s+/g,' '),registry=readProfiles();
+  if(!name||name.length>20){byId('profile-status').textContent='请输入不超过 20 个字的使用者名称。';return;}
+  if(registry.users.length>=30){byId('profile-status').textContent='当前浏览器最多添加 30 位使用者。';return;}
+  if(registry.users.some(p=>p.name.toLocaleLowerCase()===name.toLocaleLowerCase())){byId('profile-status').textContent='这个名称已存在，请换一个名称。';return;}
+  const id=`p-${Date.now().toString(36)}-${Math.random().toString(36).slice(2,10)}`;
+  registry.users.push({id,name});registry.active=id;
+  if(persistProfiles(registry))window.location.reload();
+}
+byId('profile-open').addEventListener('click',showProfileDialog);
+byId('profile-close').addEventListener('click',closeProfileDialog);
+byId('profile-form').addEventListener('submit',createProfile);
+updateProfileLabel();
 render();
