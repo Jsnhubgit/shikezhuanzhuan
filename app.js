@@ -62,6 +62,8 @@ const state = {
   selected: new Set(Array.isArray(stored.selected) ? stored.selected : MENU.map(c => c.id)),
   excluded: new Set(safeArray(stored.excluded)),
   custom: safeArray(stored.custom).filter(x => x && typeof x.name === 'string' && typeof x.id === 'string').slice(0,100),
+  edits: stored.edits && typeof stored.edits === 'object' && !Array.isArray(stored.edits) ? stored.edits : {},
+  removed: new Set(safeArray(stored.removed).filter(x=>typeof x==='string')),
   history: safeArray(stored.history).filter(x => x && typeof x.name === 'string').slice(0,6),
   avoidRepeat: typeof stored.avoidRepeat === 'boolean' ? stored.avoidRepeat : true,
   eaten: safeArray(stored.eaten).filter(r=>r && typeof r.id==='string' && typeof r.name==='string' && /^\d{4}-\d{2}-\d{2}$/.test(r.date) && (r.kcal===null || (typeof r.kcal==='number' && Number.isFinite(r.kcal) && r.kcal>=0 && r.kcal<=10000))).slice(0,10000),
@@ -70,20 +72,40 @@ const state = {
 };
 // 旧版选择了全部分类时，升级后自动包含新增分类；原本主动筛选时不改变偏好。
 if(!stored.menuVersion && PREVIOUS_CATEGORIES.every(id=>state.selected.has(id))) MENU.forEach(c=>state.selected.add(c.id));
-function save(){try{localStorage.setItem(KEY,JSON.stringify({menuVersion:2,selected:[...state.selected],excluded:[...state.excluded],custom:state.custom,history:state.history,avoidRepeat:state.avoidRepeat,eaten:state.eaten}));const w=byId('save-warning');if(w)w.textContent='';return true;}catch(_){const w=byId('save-warning');if(w)w.textContent='当前浏览器无法保存记录，刷新后数据可能丢失。';return false;}}
-function categories(){return state.custom.length ? [...MENU,CUSTOM] : MENU;}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({menuVersion:2,selected:[...state.selected],excluded:[...state.excluded],custom:state.custom,edits:state.edits,removed:[...state.removed],history:state.history,avoidRepeat:state.avoidRepeat,eaten:state.eaten}));const w=byId('save-warning');if(w)w.textContent='';return true;}catch(_){const w=byId('save-warning');if(w)w.textContent='当前浏览器无法保存记录，刷新后数据可能丢失。';return false;}}
+function categoryMeta(id){return MENU.find(c=>c.id===id)||(id==='custom'?CUSTOM:null);}
+function categories(){
+  const hasCustom=state.custom.some(x=>!categoryMeta(x.category)||x.category==='custom') ||
+    Object.entries(state.edits).some(([id,e])=>!state.removed.has(id)&&e&&e.category==='custom');
+  return hasCustom ? [...MENU,CUSTOM] : MENU;
+}
 function allItems(){
-  const builtIn = MENU.flatMap(c => c.meals.map((name,index)=>({id:`${c.id}-${index}`,name,category:c.id,icon:c.icon,vibe:c.vibe,label:c.label})));
-  return [...builtIn,...state.custom.map(item=>({...item,category:'custom',icon:CUSTOM.icon,vibe:CUSTOM.vibe,label:CUSTOM.label}))];
+  const builtIn=MENU.flatMap(c=>c.meals.map((original,index)=>{
+    const id=`${c.id}-${index}`,edit=state.edits[id];
+    const name=edit&&typeof edit.name==='string'&&edit.name.trim()&&edit.name.trim().length<=20 ? edit.name.trim() : original;
+    const meta=edit&&categoryMeta(edit.category) || c;
+    return {id,name,category:meta.id,icon:meta.icon,vibe:meta.vibe,label:meta.label,isCustom:false};
+  })).filter(item=>!state.removed.has(item.id));
+  const own=state.custom.map(item=>{const meta=categoryMeta(item.category)||CUSTOM;return {id:item.id,name:item.name,category:meta.id,icon:meta.icon,vibe:meta.vibe,label:meta.label,isCustom:true};});
+  return [...builtIn,...own];
 }
 function available(){return allItems().filter(x=>state.selected.has(x.category)&&!state.excluded.has(x.id));}
 function randomItem(items){return items[Math.floor(Math.random()*items.length)];}
 function makeButton(text,className,handler){const b=document.createElement('button');b.type='button';b.className=className;b.textContent=text;b.addEventListener('click',handler);return b;}
 function renderCategories(){
   els.categories.replaceChildren();
-  const all=allItems();
-  byId('category-overview').textContent=`${categories().length} 类 · ${all.length} 道菜 · 已选 ${state.selected.size} 类（滑动查看全部）`;
-  categories().forEach(c=>{const count=all.filter(x=>x.category===c.id).length;const b=makeButton(`${c.icon} ${c.label} · ${count}`,'chip',()=>{state.selected.has(c.id)?state.selected.delete(c.id):state.selected.add(c.id);save();render();});b.setAttribute('aria-pressed',String(state.selected.has(c.id)));els.categories.append(b);});
+  const all=allItems(), groups=categories();
+  const selected=groups.filter(c=>state.selected.has(c.id)).length;
+  byId('category-overview').textContent=`${groups.length} 类 · ${all.length} 道菜 · 已选 ${selected} 类（滑动查看全部）`;
+  groups.forEach(c=>{
+    const count=all.filter(x=>x.category===c.id).length, enabled=state.selected.has(c.id);
+    const wrap=document.createElement('div');wrap.className='category-pill'+(enabled?' is-selected':'');
+    const toggle=makeButton(enabled?'✓':'＋','category-toggle',()=>{state.selected.has(c.id)?state.selected.delete(c.id):state.selected.add(c.id);save();render();});
+    toggle.setAttribute('aria-pressed',String(enabled));toggle.setAttribute('aria-label',`${enabled?'取消选择':'选择'}${c.label}参与抽选`);
+    const inspect=makeButton(`${c.icon} ${c.label} · ${count}`,'category-open',()=>openManage(c.id));
+    inspect.setAttribute('aria-label',`查看和编辑${c.label}，共${count}道菜`);
+    wrap.append(toggle,inspect);els.categories.append(wrap);
+  });
 }
 function renderHistory(){
   els.history.replaceChildren();
@@ -105,27 +127,98 @@ function spin(){
   state.spinning=true;render();els.reels.classList.add('spinning');els.result.replaceChildren();const pre=document.createElement('span');pre.className='result-dot';pre.textContent='✦';els.result.append(pre,document.createTextNode('好运转动中，今天的美味即将揭晓…'));
   let ticks=0; const timer=setInterval(()=>{showItem(randomItem(pool));ticks++;if(ticks>=12){clearInterval(timer);const winner=randomItem(pool);showItem(winner);state.lastWinner=winner;state.history.unshift({name:winner.name,icon:winner.icon});state.history=state.history.slice(0,6);state.spinning=false;els.reels.classList.remove('spinning');els.result.replaceChildren();const star=document.createElement('span');star.className='result-dot';star.textContent='✦';els.result.append(star,document.createTextNode(`今天的幸运美食是「${winner.name}」！`));save();render();}},90);
 }
+let editingFoodId=null;
+function fillCategorySelect(select,includeAll,chosen){
+  select.replaceChildren();
+  if(includeAll){const o=document.createElement('option');o.value='all';o.textContent='全部分类';select.append(o);}
+  [...MENU,CUSTOM].forEach(c=>{const o=document.createElement('option');o.value=c.id;o.textContent=`${c.icon} ${c.label}`;select.append(o);});
+  select.value=chosen && (chosen==='all'&&includeAll || categoryMeta(chosen)) ? chosen : (includeAll?'all':'custom');
+}
+function openManage(category='all'){
+  els.search.value='';els.status.textContent='可为新增菜品选择分类。';
+  fillCategorySelect(byId('manage-filter'),true,category);
+  fillCategorySelect(byId('add-category'),false,category==='all'?'custom':category);
+  renderMenu();if(typeof els.dialog.showModal==='function')els.dialog.showModal();else els.dialog.setAttribute('open','');
+}
+function closeFoodEditor(){const d=byId('food-edit-dialog');if(typeof d.close==='function'&&d.open)d.close();else d.removeAttribute('open');}
+function openFoodEditor(id){
+  const item=allItems().find(x=>x.id===id);if(!item)return;
+  editingFoodId=id;byId('food-edit-name').value=item.name;
+  fillCategorySelect(byId('food-edit-category'),false,item.category);
+  byId('food-edit-error').textContent='';
+  const d=byId('food-edit-dialog');if(typeof d.showModal==='function')d.showModal();else d.setAttribute('open','');
+}
 function renderMenu(){
-  const query=els.search.value.trim().toLocaleLowerCase();const items=allItems().filter(x=>x.name.toLocaleLowerCase().includes(query)||x.label.toLocaleLowerCase().includes(query));
-  els.list.replaceChildren();els.count.textContent=`共 ${allItems().length} 道菜 · 已排除 ${state.excluded.size} 道`;
-  if(!items.length){const p=document.createElement('p');p.className='dialog-help';p.textContent='没有找到匹配的菜品。';els.list.append(p);return;}
+  const query=els.search.value.trim().toLocaleLowerCase(),filter=byId('manage-filter').value||'all';
+  const all=allItems();const items=all.filter(x=>(filter==='all'||x.category===filter)&&(x.name.toLocaleLowerCase().includes(query)||x.label.toLocaleLowerCase().includes(query)));
+  const excluded=items.filter(x=>state.excluded.has(x.id)).length;
+  els.list.replaceChildren();els.count.textContent=`显示 ${items.length} 道菜 · 已排除 ${excluded} 道`;
+  if(!items.length){const p=document.createElement('p');p.className='dialog-help';p.textContent='当前分类没有匹配的菜品，可以在上方添加。';els.list.append(p);return;}
   items.forEach(x=>{
     const wrap=document.createElement('div');wrap.className='food-item'+(state.excluded.has(x.id)?' excluded':'');
-    const toggle=makeButton(`${x.icon} ${x.name}`,'',()=>{state.excluded.has(x.id)?state.excluded.delete(x.id):state.excluded.add(x.id);save();renderMenu();render();});toggle.setAttribute('aria-pressed',String(!state.excluded.has(x.id)));toggle.setAttribute('aria-label',`${x.name}，${state.excluded.has(x.id)?'已排除，点击恢复':'已加入候选，点击排除'}`);wrap.append(toggle);
-    if(x.category==='custom'){const del=makeButton('×','remove-custom',()=>{state.custom=state.custom.filter(c=>c.id!==x.id);state.excluded.delete(x.id);if(!state.custom.length)state.selected.delete('custom');save();renderMenu();render();});del.setAttribute('aria-label',`删除自定义菜品${x.name}`);wrap.append(del);}els.list.append(wrap);
+    const toggle=makeButton(`${x.icon} ${x.name}`,'food-toggle',()=>{state.excluded.has(x.id)?state.excluded.delete(x.id):state.excluded.add(x.id);save();renderMenu();render();});
+    toggle.setAttribute('aria-pressed',String(!state.excluded.has(x.id)));toggle.setAttribute('aria-label',`${x.name}，${state.excluded.has(x.id)?'已排除，点击恢复':'已加入候选，点击排除'}`);wrap.append(toggle);
+    if(filter==='all'){const tag=document.createElement('span');tag.className='food-category-tag';tag.textContent=x.label;wrap.append(tag);}
+    const edit=makeButton('编辑','food-edit-button',()=>openFoodEditor(x.id));edit.setAttribute('aria-label',`编辑${x.name}`);wrap.append(edit);
+    els.list.append(wrap);
   });
 }
 function addMeal(){
-  const name=els.addInput.value.trim().replace(/\s+/g,' ');if(!name){els.status.textContent='请先输入一道想添加的菜品。';return;}if(name.length>20){els.status.textContent='菜品名称最多 20 个字。';return;}if(allItems().some(x=>x.name.toLocaleLowerCase()===name.toLocaleLowerCase())){els.status.textContent='菜单里已经有这道菜了，可以搜索后加入候选。';return;}
-  state.custom.push({id:'custom-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),name});state.selected.add('custom');els.addInput.value='';els.search.value='';els.status.textContent=`已添加「${name}」，并加入“我的菜单”。`;save();renderMenu();render();
+  const name=els.addInput.value.trim().replace(/\s+/g,' '),category=byId('add-category').value;
+  if(!name){els.status.textContent='请先输入一道想添加的菜品。';return;}
+  if(name.length>20){els.status.textContent='菜品名称最多 20 个字。';return;}
+  if(!categoryMeta(category)){els.status.textContent='请选择有效的分类。';return;}
+  if(state.custom.length>=100){els.status.textContent='自定义菜品已达 100 道，请先删除不需要的菜品。';return;}
+  if(allItems().some(x=>x.name.toLocaleLowerCase()===name.toLocaleLowerCase())){els.status.textContent='菜单里已经有这道菜了，可以搜索后加入候选。';return;}
+  state.custom.push({id:'custom-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),name,category});
+  if(category==='custom')state.selected.add('custom');
+  els.addInput.value='';els.search.value='';
+  byId('manage-filter').value=category;
+  const c=categoryMeta(category);els.status.textContent=`已将「${name}」添加到“${c.label}”。${state.selected.has(category)?'':'该分类未勾选，勾选后才会参与抽选。'}`;
+  save();renderMenu();render();
+}
+function saveFoodEdit(event){
+  event.preventDefault();const old=allItems().find(x=>x.id===editingFoodId);if(!old)return;
+  const name=byId('food-edit-name').value.trim().replace(/\s+/g,' '),category=byId('food-edit-category').value,error=byId('food-edit-error');
+  if(!name||name.length>20){error.textContent='请填写不超过 20 个字的菜品名称。';return;}
+  if(!categoryMeta(category)){error.textContent='请选择有效的分类。';return;}
+  if(allItems().some(x=>x.id!==old.id&&x.name.toLocaleLowerCase()===name.toLocaleLowerCase())){error.textContent='菜单中已有同名菜品。';return;}
+  if(old.isCustom){const item=state.custom.find(x=>x.id===old.id);item.name=name;item.category=category;}
+  else state.edits[old.id]={name,category};
+  if(category==='custom')state.selected.add('custom');
+  els.status.textContent=`已保存「${name}」，所属分类：${categoryMeta(category).label}。${state.selected.has(category)?'':'该分类未勾选，勾选后才会参与抽选。'}`;
+  save();closeFoodEditor();renderMenu();render();
+}
+function deleteFood(){
+  const old=allItems().find(x=>x.id===editingFoodId);if(!old)return;
+  if(!window.confirm(`删除“${old.name}”？${old.isCustom?'自定义菜品删除后需重新添加。':'预设菜品可以通过“恢复预设菜品”找回。'}`))return;
+  if(old.isCustom)state.custom=state.custom.filter(x=>x.id!==old.id);else state.removed.add(old.id);
+  state.excluded.delete(old.id);els.status.textContent=`已删除「${old.name}」。`;
+  if(!categories().some(x=>x.id==='custom'))state.selected.delete('custom');
+  save();closeFoodEditor();renderMenu();render();
+}
+function restoreDefaultMenu(){
+  if(!Object.keys(state.edits).length&&!state.removed.size){els.status.textContent='预设菜品已经是原始状态。';return;}
+  const restoredNames=new Set(MENU.flatMap(c=>c.meals).map(n=>n.toLocaleLowerCase()));
+  const duplicate=state.custom.find(x=>restoredNames.has(x.name.toLocaleLowerCase()));
+  if(duplicate){els.status.textContent=`自定义菜品“${duplicate.name}”与预设重名，请先修改自定义名称。`;return;}
+  if(!window.confirm('恢复预设菜品的名称、分类和已删除项目？自定义菜品和排除设置会保留。'))return;
+  state.edits={};state.removed.clear();
+  if(!categories().some(x=>x.id==='custom'))state.selected.delete('custom');
+  els.status.textContent='已恢复预设菜品；自定义菜品和排除设置已保留。';save();renderMenu();render();
 }
 byId('select-all').addEventListener('click',()=>{categories().forEach(c=>state.selected.add(c.id));save();render();});
 byId('clear-categories').addEventListener('click',()=>{state.selected.clear();save();render();});
 els.spin.addEventListener('click',spin);
 els.repeat.addEventListener('change',()=>{state.avoidRepeat=els.repeat.checked;save();});
 els.clearHistory.addEventListener('click',()=>{state.history=[];save();render();});
-byId('open-manage').addEventListener('click',()=>{els.search.value='';els.status.textContent='默认菜品可以排除，自定义菜品也可以删除。';renderMenu();if(typeof els.dialog.showModal==='function')els.dialog.showModal();else els.dialog.setAttribute('open','');});
+byId('open-manage').addEventListener('click',()=>openManage());
 byId('close-manage').addEventListener('click',()=>{if(typeof els.dialog.close==='function')els.dialog.close();else els.dialog.removeAttribute('open');});
 byId('add-meal').addEventListener('click',addMeal);els.addInput.addEventListener('keydown',e=>{if(e.key==='Enter')addMeal();});els.search.addEventListener('input',renderMenu);
 byId('reset-excluded').addEventListener('click',()=>{state.excluded.clear();els.status.textContent='已恢复全部候选菜品。';save();renderMenu();render();});
+byId('manage-filter').addEventListener('change',()=>{const chosen=byId('manage-filter').value;if(chosen!=='all')byId('add-category').value=chosen;renderMenu();});
+byId('food-edit-form').addEventListener('submit',saveFoodEdit);
+byId('food-edit-close').addEventListener('click',closeFoodEditor);
+byId('food-delete').addEventListener('click',deleteFood);
+byId('restore-default-menu').addEventListener('click',restoreDefaultMenu);
 render();

@@ -41,10 +41,10 @@
       <aside class="settings-card" aria-labelledby="settings-title">
         <div class="settings-head"><div><div class="small-kicker">MAKE IT YOURS</div><h2 id="settings-title">设置偏好</h2></div><span class="settings-icon">✺</span></div>
         <div class="section-title"><span>第一步：选择美食类别</span><span><button class="text-button" id="clear-categories" type="button">清空</button><button class="text-button" id="select-all" type="button">全选</button></span></div>
-        <p class="side-copy">按类别批量选择；只有选中的类别会参与抽选。</p>
+        <p class="side-copy">点击分类名称可查看和编辑菜品；点击左侧勾选按钮控制是否参与抽选。</p>
         <p class="category-overview" id="category-overview"></p><div class="category-scroll"><div class="categories" id="categories" aria-label="选择美食类别"></div></div>
         <div class="divider"></div>
-        <div class="pool-row"><div><strong>第二步：调整具体菜品</strong><p>在已选类别里，排除某道菜或添加自己的菜</p></div><button id="open-manage" class="small-button" type="button">查看菜品清单</button></div>
+        <div class="pool-row"><div><strong>第二步：调整具体菜品</strong><p>查看全部菜品、选择分类、添加或编辑</p></div><button id="open-manage" class="small-button" type="button">查看菜品清单</button></div>
         <label class="repeat-row"><span><strong>避开上一次结果</strong><small>还有其他选项时生效</small></span><input id="avoid-repeat" type="checkbox" checked><span class="switch" aria-hidden="true"></span></label>
       </aside>
     </div>
@@ -58,6 +58,25 @@
     <footer>把纠结留给转盘，把好心情留给这一餐。 <span>✦ 食刻转转</span></footer>
   </main>
   <dialog id="record-dialog" aria-labelledby="record-title"><form id="record-form" class="record-form" novalidate><div class="dialog-heading"><div><div class="small-kicker">A LITTLE FOOD NOTE</div><h2 id="record-title">记录吃过的一餐</h2><p>只有你点击保存，才会写入日历。</p></div><button id="close-record" class="icon-button" type="button" aria-label="关闭">×</button></div><label class="form-label" for="record-name">吃了什么</label><input id="record-name" maxlength="30" type="text" required placeholder="输入菜品名称"><label class="form-label" for="record-date">哪一天吃的</label><input id="record-date" type="date" required><label class="form-label" for="record-kcal">热量 <span>千卡 / kcal，可不填</span></label><input id="record-kcal" type="number" min="0" max="10000" step="1" inputmode="numeric" placeholder="不确定可留空"><p id="calorie-reference" class="reference-note" aria-live="polite"></p><p id="record-error" class="record-error" role="alert"></p><button class="spin-button record-submit" type="submit">保存到日历</button></form></dialog>
-  <dialog id="manage-dialog" aria-labelledby="manage-title"><div class="dialog-wrap"><div class="dialog-heading"><div><div class="small-kicker">YOUR FOOD LIST</div><h2 id="manage-title">编辑候选菜单</h2><p>这里管理单道菜：点击菜品可排除或恢复；类别筛选仍单独生效。</p></div><button id="close-manage" class="icon-button" type="button" aria-label="关闭">×</button></div><div class="add-row"><label class="sr-only" for="new-meal">添加自己的菜品</label><input id="new-meal" type="text" maxlength="20" placeholder="添加你喜欢的菜品，例如：番茄牛腩饭"><button id="add-meal" class="small-button add-button" type="button">添加菜品</button></div><p class="dialog-help" id="dialog-status" aria-live="polite">默认菜品可以排除，自定义菜品也可以删除。</p><div class="search-row"><label class="sr-only" for="search-meal">搜索菜品</label><input id="search-meal" type="search" placeholder="搜索菜单中的菜品"></div><div class="manage-actions"><strong id="manage-count"></strong><button id="reset-excluded" class="text-button" type="button">恢复全部候选</button></div><div id="menu-list" class="menu-list"></div></div></dialog>
+  <dialog id="manage-dialog" aria-labelledby="manage-title">
+    <div class="dialog-wrap">
+      <div class="dialog-heading"><div><div class="small-kicker">YOUR FOOD LIST</div><h2 id="manage-title">编辑候选菜单</h2><p>点击菜名可排除或恢复；点击“编辑”可修改名称或分类。</p></div><button id="close-manage" class="icon-button" type="button" aria-label="关闭">×</button></div>
+      <div class="add-row"><label class="sr-only" for="new-meal">新菜品名称</label><input id="new-meal" type="text" maxlength="20" placeholder="输入菜品名称"><label class="sr-only" for="add-category">新菜品的分类</label><select id="add-category" aria-label="新菜品的分类"></select><button id="add-meal" class="small-button add-button" type="button">添加菜品</button></div>
+      <p class="dialog-help" id="dialog-status" aria-live="polite">可为新增菜品选择分类。</p>
+      <div class="menu-filter-row"><label for="manage-filter">查看分类</label><select id="manage-filter"></select></div>
+      <div class="search-row"><label class="sr-only" for="search-meal">搜索菜品</label><input id="search-meal" type="search" placeholder="搜索菜名"></div>
+      <div class="manage-actions"><strong id="manage-count"></strong><span><button id="restore-default-menu" class="text-button" type="button">恢复预设菜品</button><button id="reset-excluded" class="text-button" type="button">恢复全部候选</button></span></div>
+      <div id="menu-list" class="menu-list"></div>
+    </div>
+  </dialog>
+  <dialog id="food-edit-dialog" aria-labelledby="food-edit-title">
+    <form id="food-edit-form" class="record-form" novalidate>
+      <div class="dialog-heading"><div><div class="small-kicker">EDIT FOOD</div><h2 id="food-edit-title">编辑菜品</h2><p>修改名称或移动到其他分类。</p></div><button id="food-edit-close" class="icon-button" type="button" aria-label="关闭">×</button></div>
+      <label class="form-label" for="food-edit-name">菜品名称</label><input id="food-edit-name" type="text" maxlength="20" required>
+      <label class="form-label" for="food-edit-category">所属分类</label><select id="food-edit-category"></select>
+      <p id="food-edit-error" class="record-error" role="alert"></p>
+      <div class="food-edit-actions"><button id="food-delete" class="text-button delete-button" type="button">删除这道菜</button><button class="small-button add-button" type="submit">保存修改</button></div>
+    </form>
+  </dialog>
 </body>
 </html>
