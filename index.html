@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f7f5ff">
+  <meta name="description" content="为纠结吃什么的时刻，轻松抽选一份心仪的餐食。">
+  <title>食刻转转 · 今天吃什么？</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+  <script src="diary.js" defer></script>
+</head>
+<body>
+  <div class="page-glow" aria-hidden="true"></div>
+  <main class="shell">
+    <header class="topbar">
+      <a class="brand" href="#top" aria-label="食刻转转首页"><span class="brand-icon">✳</span><span>食刻转转 <small>MEAL MOMENT</small></span></a>
+      <span class="top-note"><span class="spark">✦</span> 让选择变简单</span>
+    </header>
+    <section class="intro" id="top">
+      <div><div class="eyebrow"><span>✦</span> 每一餐，都有小惊喜</div><h1>今天，<span>吃点什么？</span></h1><p>纠结吃什么的时候，不如交给一点好运气。</p></div>
+      <div class="intro-art" aria-hidden="true"><span class="art-one">🥢</span><span class="art-two">🍜</span><span class="art-three">✦</span></div>
+    </section>
+    <div class="layout">
+      <section class="machine-card" aria-labelledby="slot-title">
+        <div class="machine-top"><div><div class="machine-label"><span class="live-dot"></span> 好吃的正在待命</div><h2 id="slot-title">美食幸运机 <span>FOOD SLOT</span></h2></div><div class="machine-deco" aria-hidden="true">✳</div></div>
+        <div class="slot-machine">
+          <div class="machine-lights" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="reels" aria-live="polite" aria-atomic="true">
+            <div class="reel"><small>美食分类</small><span class="reel-icon" id="category-icon">🍽️</span><strong id="category-value">准备就绪</strong></div>
+            <div class="reel reel-featured"><small>今天吃这个</small><span class="reel-icon" id="meal-icon">🍚</span><strong id="meal-value">点击开转</strong></div>
+            <div class="reel"><small>这餐灵感</small><span class="reel-icon" id="mood-icon">✨</span><strong id="mood-value">随心选择</strong></div>
+          </div>
+          <div class="machine-lights bottom" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="machine-bottom"><span>GOOD FOOD · GOOD MOOD</span><span aria-hidden="true">✳ ✳ ✳</span></div>
+        </div>
+        <div class="result-line" aria-live="polite" id="result-line"><span class="result-dot">✦</span><span>先挑一挑想吃的类别，再试试手气吧。</span></div>
+        <button id="spin" class="spin-button" type="button"><span>✦</span> 开始抽选 <span>✦</span></button>
+        <p class="machine-hint" id="pool-hint">正在准备美食菜单…</p><button id="ate-this" class="ate-button" type="button" disabled>✓ 确认我这次吃了</button>
+      </section>
+      <aside class="settings-card" aria-labelledby="settings-title">
+        <div class="settings-head"><div><div class="small-kicker">MAKE IT YOURS</div><h2 id="settings-title">设置偏好</h2></div><span class="settings-icon">✺</span></div>
+        <div class="section-title"><span>第一步：选择美食类别</span><span><button class="text-button" id="clear-categories" type="button">清空</button><button class="text-button" id="select-all" type="button">全选</button></span></div>
+        <p class="side-copy">按类别批量选择；只有选中的类别会参与抽选。</p>
+        <p class="category-overview" id="category-overview"></p><div class="category-scroll"><div class="categories" id="categories" aria-label="选择美食类别"></div></div>
+        <div class="divider"></div>
+        <div class="pool-row"><div><strong>第二步：调整具体菜品</strong><p>在已选类别里，排除某道菜或添加自己的菜</p></div><button id="open-manage" class="small-button" type="button">查看菜品清单</button></div>
+        <label class="repeat-row"><span><strong>避开上一次结果</strong><small>还有其他选项时生效</small></span><input id="avoid-repeat" type="checkbox" checked><span class="switch" aria-hidden="true"></span></label>
+      </aside>
+    </div>
+    <section class="history-card"><div class="history-heading"><div><div class="small-kicker">YOUR RECENT PICKS</div><h2>最近抽到</h2></div><button id="clear-history" class="text-button" type="button">清空记录</button></div><div id="history" class="history-list"><p class="empty-history">还没有抽选记录，去试试手气吧 ✨</p></div></section>
+    <section class="diary-card" aria-labelledby="diary-title">
+      <div class="diary-heading"><div><div class="small-kicker">YOUR FOOD DIARY</div><h2 id="diary-title">吃过的日历</h2><p>抽中只是建议，确认吃过才会记录。</p></div><div class="diary-actions"><button id="export-records" class="text-button" type="button">导出备份</button><label class="text-button import-label">导入备份<input id="import-records" type="file" accept="application/json,.json" hidden></label><button id="add-record" class="small-button" type="button">＋ 记录一餐</button></div></div>
+      <div class="diary-layout"><div class="calendar-box"><div class="calendar-heading"><button id="prev-month" class="calendar-arrow" type="button" aria-label="上个月">‹</button><strong id="calendar-title"></strong><button id="next-month" class="calendar-arrow" type="button" aria-label="下个月">›</button></div><div class="weekdays" aria-hidden="true"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div><div id="calendar-grid" class="calendar-grid" aria-label="饮食记录日历"></div><p class="calendar-foot">有记录的日期下方会有小圆点</p></div>
+      <div class="day-panel"><div class="day-top"><div><div class="small-kicker">DAILY NOTES</div><h3 id="day-title">当天记录</h3></div><span class="day-deco">☼</span></div><div id="day-stats" class="day-stats"></div><p id="energy-note" class="energy-note"></p><div id="day-records" class="day-records"></div></div></div>
+      <div id="save-warning" class="save-warning" role="status"></div><div class="diary-foot"><p>热量以千卡（kcal，大卡）计。参考数据按特定食物和份量估算，仅供参考；未填热量的餐次不会当作零。记录只保存在当前浏览器，可导出备份，不会自动跨设备同步。</p><span><a href="https://www.chp.gov.hk/files/pdf/exn_nutp_058b.pdf" target="_blank" rel="noopener noreferrer">热量参考资料</a> · <a href="https://www.cfs.gov.hk/sc_chi/programme/programme_rafs/programme_rafs_n_01_01_nvic.html" target="_blank" rel="noopener noreferrer">粥品数据来源</a></span></div>
+    </section>
+    <footer>把纠结留给转盘，把好心情留给这一餐。 <span>✦ 食刻转转</span></footer>
+  </main>
+  <dialog id="record-dialog" aria-labelledby="record-title"><form id="record-form" class="record-form" novalidate><div class="dialog-heading"><div><div class="small-kicker">A LITTLE FOOD NOTE</div><h2 id="record-title">记录吃过的一餐</h2><p>只有你点击保存，才会写入日历。</p></div><button id="close-record" class="icon-button" type="button" aria-label="关闭">×</button></div><label class="form-label" for="record-name">吃了什么</label><input id="record-name" maxlength="30" type="text" required placeholder="输入菜品名称"><label class="form-label" for="record-date">哪一天吃的</label><input id="record-date" type="date" required><label class="form-label" for="record-kcal">热量 <span>千卡 / kcal，可不填</span></label><input id="record-kcal" type="number" min="0" max="10000" step="1" inputmode="numeric" placeholder="不确定可留空"><p id="calorie-reference" class="reference-note" aria-live="polite"></p><p id="record-error" class="record-error" role="alert"></p><button class="spin-button record-submit" type="submit">保存到日历</button></form></dialog>
+  <dialog id="manage-dialog" aria-labelledby="manage-title"><div class="dialog-wrap"><div class="dialog-heading"><div><div class="small-kicker">YOUR FOOD LIST</div><h2 id="manage-title">编辑候选菜单</h2><p>这里管理单道菜：点击菜品可排除或恢复；类别筛选仍单独生效。</p></div><button id="close-manage" class="icon-button" type="button" aria-label="关闭">×</button></div><div class="add-row"><label class="sr-only" for="new-meal">添加自己的菜品</label><input id="new-meal" type="text" maxlength="20" placeholder="添加你喜欢的菜品，例如：番茄牛腩饭"><button id="add-meal" class="small-button add-button" type="button">添加菜品</button></div><p class="dialog-help" id="dialog-status" aria-live="polite">默认菜品可以排除，自定义菜品也可以删除。</p><div class="search-row"><label class="sr-only" for="search-meal">搜索菜品</label><input id="search-meal" type="search" placeholder="搜索菜单中的菜品"></div><div class="manage-actions"><strong id="manage-count"></strong><button id="reset-excluded" class="text-button" type="button">恢复全部候选</button></div><div id="menu-list" class="menu-list"></div></div></dialog>
+</body>
+</html>
